@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { ImageWithSkeleton, SkeletonScreen } from './components/SkeletonScreen';
+import { useScrollMotion } from './useScrollMotion';
 import { LiquidWaterLayer } from './components/LiquidWaterLayer';
 import { Magnetic } from './components/Magnetic';
-import { approach, company, contact, leaders, projects, team } from './content/company';
+import { approach, company, contact, leaders, projects, team, type ProjectItem } from './content/company';
 
 type AccentTheme = 'violet' | 'blue';
 type AppearanceSettings = {
@@ -57,6 +58,8 @@ function GlassSite() {
   const settingsPanelRef = useRef<HTMLElement>(null);
   const activeSettingsTrigger = useRef<HTMLButtonElement | null>(null);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
+
+  useScrollMotion(ready && settings.motion);
 
   const cssVars = useMemo(() => ({
     '--glass-blur': `${settings.glassBlur}px`,
@@ -300,23 +303,7 @@ function GlassSite() {
           </div>
         </section>
 
-        <section id="projects" className="section page-container projects-section" aria-labelledby="projects-title">
-          <SectionHeading index="03" eyebrow="WHERE WE WORK" title="Our Projects" id="projects-title" description="Four areas from the original company portfolio." />
-          <div className="projects-grid">
-            {projects.map((project) => (
-              <details className={`project-card glass-surface project-${project.visual}`} key={project.id}>
-                <summary>
-                  <span className="project-index">{project.number} / 04</span>
-                  <span className="project-mark" aria-hidden="true"><span /><i /></span>
-                  <span className="project-title">{project.title}</span>
-                  <span className="project-open" aria-hidden="true">+</span>
-                </summary>
-                <div className="project-description"><p>{project.description}</p></div>
-              </details>
-            ))}
-          </div>
-          <p className="interaction-note"><span className="interaction-dot" /> Select any project to reveal its original description.</p>
-        </section>
+        <ProjectsSection motion={settings.motion} />
 
         <section id="people" className="section people-section" aria-labelledby="people-title">
           <div className="page-container">
@@ -411,6 +398,125 @@ function GlassSite() {
 
       {!ready && <SkeletonScreen />}
     </div>
+  );
+}
+
+function ProjectsSection({ motion }: { motion: boolean }) {
+  const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (activeProject && dialog && !dialog.open) dialog.showModal();
+  }, [activeProject]);
+
+  useEffect(() => {
+    if (!activeProject) return;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => { root.style.overflow = previousOverflow; };
+  }, [activeProject]);
+
+  const openProject = (project: ProjectItem, event: MouseEvent<HTMLButtonElement>) => {
+    triggerRef.current = event.currentTarget;
+    setActiveProject(project);
+  };
+
+  const closeProject = () => dialogRef.current?.close();
+  const handleDialogClose = () => {
+    setActiveProject(null);
+    window.requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+
+  return (
+    <section id="projects" className="section page-container projects-section" aria-labelledby="projects-title">
+      <SectionHeading index="03" eyebrow="WHERE WE WORK" title="Our Projects" id="projects-title" description="Four areas from the original company portfolio." />
+      <div className="projects-grid">
+        {projects.map((project) => (
+          <button
+            key={project.id}
+            ref={(element) => { if (activeProject?.id === project.id && element) triggerRef.current = element; }}
+            type="button"
+            className={`project-card-button glass-surface project-${project.visual}`}
+            aria-haspopup="dialog"
+            aria-controls="project-detail-dialog"
+            onClick={(event) => openProject(project, event)}
+            onPointerMove={(event) => {
+              if (!motion || event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+              const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+              event.currentTarget.style.setProperty('--project-tilt-x', `${-y * 3}deg`);
+              event.currentTarget.style.setProperty('--project-tilt-y', `${x * 3}deg`);
+            }}
+            onPointerLeave={(event) => {
+              event.currentTarget.style.removeProperty('--project-tilt-x');
+              event.currentTarget.style.removeProperty('--project-tilt-y');
+            }}
+          >
+            <span className="project-index">{project.number} / 04</span>
+            <ProjectVisual kind={project.visual} />
+            <span className="project-title">{project.title}</span>
+            <span className="project-open" aria-hidden="true">↗</span>
+          </button>
+        ))}
+      </div>
+      <p className="interaction-note"><span className="interaction-dot" /> Select any project to reveal its original description.</p>
+      <dialog
+        ref={dialogRef}
+        id="project-detail-dialog"
+        className="project-dialog"
+        aria-labelledby="project-dialog-title"
+        aria-describedby="project-dialog-description"
+        onClose={handleDialogClose}
+        onClick={(event) => { if (event.target === dialogRef.current) closeProject(); }}
+      >
+        {activeProject && (
+          <div className={`project-dialog-surface project-${activeProject.visual}`}>
+            <p className="project-dialog-index">{activeProject.number} / 04 · {activeProject.title}</p>
+            <h2 id="project-dialog-title">{activeProject.title}</h2>
+            <p id="project-dialog-description">{activeProject.description}</p>
+            <button type="button" className="project-dialog-close" onClick={closeProject} aria-label="Close project details">Close <span aria-hidden="true">×</span></button>
+          </div>
+        )}
+      </dialog>
+    </section>
+  );
+}
+
+function ProjectVisual({ kind }: { kind: ProjectItem['visual'] }) {
+  return (
+    <svg className={`project-visual project-visual-${kind}`} viewBox="0 0 260 180" fill="none" aria-hidden="true">
+      {kind === 'education' && <g className="project-visual-planes" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+        <path d="m30 56 85-37 112 39-87 39L30 56Z" fill="rgba(255,255,255,.18)" />
+        <path d="m30 78 85-37 112 39-87 39L30 78Z" fill="rgba(255,255,255,.28)" />
+        <path d="m30 100 85-37 112 39-87 39L30 100Z" fill="rgba(255,255,255,.46)" />
+        <path d="m115 63 25 11v24" />
+      </g>}
+      {kind === 'logistics' && <g className="project-visual-routes" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M20 126c38 0 37-72 78-72s38 52 73 52 35-50 69-50" />
+        <path d="M20 145c50 0 44-45 82-45s47 31 76 31 31-32 62-32" opacity=".52" />
+        <path d="M19 107c27 0 32-31 59-31s32 16 48 16" opacity=".35" />
+        <circle cx="20" cy="126" r="5" fill="currentColor" /><circle cx="98" cy="54" r="5" fill="currentColor" />
+        <circle cx="171" cy="106" r="5" fill="currentColor" /><circle cx="240" cy="56" r="5" fill="currentColor" />
+        <circle cx="20" cy="145" r="3" fill="currentColor" /><circle cx="178" cy="131" r="3" fill="currentColor" />
+      </g>}
+      {kind === 'healthcare' && <g className="project-visual-pulse" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="130" cy="90" r="62" opacity=".22" /><circle cx="130" cy="90" r="45" opacity=".38" />
+        <circle cx="130" cy="90" r="28" opacity=".58" />
+        <path d="M37 94h48l12-22 20 42 19-55 17 35h70" strokeWidth="2.5" />
+        <circle cx="130" cy="90" r="4" fill="currentColor" stroke="none" />
+      </g>}
+      {kind === 'security' && <g className="project-visual-scan" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+        <path d="M130 18 216 67v48l-86 49-86-49V67l86-49Z" fill="rgba(255,255,255,.12)" />
+        <path d="M130 39 196 77v29l-66 38-66-38V77l66-38Z" opacity=".58" />
+        <path d="M130 57v70M96 77l68 39M164 77l-68 39" opacity=".35" />
+        <path d="M130 18a86 86 0 0 1 74 42" strokeWidth="4" strokeLinecap="round" />
+        <path d="M205 113a86 86 0 0 1-69 50" strokeWidth="4" strokeLinecap="round" opacity=".68" />
+      </g>}
+    </svg>
   );
 }
 
