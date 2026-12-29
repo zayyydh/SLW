@@ -187,7 +187,11 @@ function GlassSite() {
 
       <header className="site-header glass-surface" aria-hidden={!ready}>
         <a className="brand-lockup" href="#home" aria-label={`${company.name}, ${company.tagline}`} onClick={closeMobileMenu}>
-          <ImageWithSkeleton src={company.logo} alt="Original SynoraAI Labs logo — Synergies Amplified" className="brand-logo" critical />
+          <ImageWithSkeleton src={company.logoMark} alt="" className="brand-mark" critical />
+          <span className="brand-wordmark">
+            <span className="brand-name">{company.name}</span>
+            <span className="brand-tagline">{company.tagline}</span>
+          </span>
         </a>
         <nav id="primary-navigation" className={`primary-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
           {NAV_ITEMS.map((item) => (

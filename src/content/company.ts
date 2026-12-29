@@ -29,6 +29,7 @@ export const company = {
   name: 'SynoraAI Labs',
   tagline: 'Synergies Amplified',
   logo: '/assets/brand/synora-transparent.png',
+  logoMark: '/assets/brand/synora-mark.png',
   intro: 'We are SynoraAI Labs.',
   description:
     'A deep-tech startup that builds intelligent solutions for the industries that keep the world running. From healthcare to education, logistics to food processing, wildlife to the ecosystems that sustain us we build for the sectors that matter most and move the least.',
