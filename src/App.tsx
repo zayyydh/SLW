@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { ImageWithSkeleton, SkeletonScreen } from './components/SkeletonScreen';
 import { useScrollMotion } from './useScrollMotion';
 import { LiquidWaterLayer } from './components/LiquidWaterLayer';
@@ -29,6 +29,9 @@ const NAV_ITEMS = [
   { id: 'people', label: 'People' },
   { id: 'contact', label: 'Contact' },
 ];
+
+const ApproachDroplet = lazy(() => import('./components/ApproachDroplet'));
+const APPROACH_TINTS = ['#648DFF', '#9366EB', '#55B8A5', '#D5A45B'];
 
 function readSettings(): AppearanceSettings {
   try {
@@ -293,7 +296,7 @@ function GlassSite() {
               </div>
               <div id="approach-panel" className="approach-detail glass-surface" role="tabpanel" aria-labelledby={`approach-tab-${activeApproach}`} tabIndex={0}>
                 <span className="detail-index">{approach[activeApproach].number} / 04</span>
-                <div className="detail-orb" aria-hidden="true"><span /></div>
+                <LazyApproachDroplet tint={APPROACH_TINTS[activeApproach]} motionEnabled={settings.motion} title={approach[activeApproach].title} />
                 <p className="mini-label">{`OUR APPROACH / ${approach[activeApproach].number}`}</p>
                 <h3>{approach[activeApproach].title}<span>.</span></h3>
                 <p className="approach-description">{approach[activeApproach].description}</p>
@@ -397,6 +400,31 @@ function GlassSite() {
       )}
 
       {!ready && <SkeletonScreen />}
+    </div>
+  );
+}
+
+function LazyApproachDroplet({ tint, motionEnabled, title }: { tint: string; motionEnabled: boolean; title: string }) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !('IntersectionObserver' in window)) { setShouldLoad(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setShouldLoad(true);
+      observer.disconnect();
+    }, { rootMargin: '180px' });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  const fallback = <div className="approach-droplet-static" style={{ '--droplet-tint': tint } as CSSProperties} aria-hidden="true" />;
+
+  return (
+    <div ref={stageRef} className="approach-droplet-stage" role="img" aria-label={`Floating translucent water droplet, ${title} light`}>
+      {shouldLoad ? <Suspense fallback={fallback}><ApproachDroplet tint={tint} motionEnabled={motionEnabled} /></Suspense> : fallback}
     </div>
   );
 }
