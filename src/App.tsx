@@ -226,15 +226,17 @@ function GlassSite() {
           <div className="hero-visual" aria-label="SynoraAI Labs brand identity">
             <div className="hero-orbit orbit-large" aria-hidden="true" />
             <div className="hero-orbit orbit-small" aria-hidden="true" />
-            <div className="hero-glass-card glass-surface">
-              <span className="card-kicker">COMPANY IDENTITY / 01</span>
-              <div className="hero-logo-plaque">
-                <ImageWithSkeleton src={company.logo} alt="SynoraAI Labs logo with transparent background" className="hero-logo" critical />
+            <div className="hero-identity-float">
+              <div className="hero-glass-card glass-surface">
+                <span className="card-kicker">COMPANY IDENTITY / 01</span>
+                <div className="hero-logo-plaque">
+                  <ImageWithSkeleton src={company.logo} alt="SynoraAI Labs logo with transparent background" className="hero-logo" critical />
+                </div>
               </div>
+              <div className="floating-chip chip-ai glass-surface"><span className="chip-dot" />AI</div>
+              <div className="floating-chip chip-iot glass-surface"><span className="chip-dot" />IoT</div>
+              <div className="floating-chip chip-emerging glass-surface">EMERGING TECHNOLOGY</div>
             </div>
-            <div className="floating-chip chip-ai glass-surface"><span className="chip-dot" />AI</div>
-            <div className="floating-chip chip-iot glass-surface"><span className="chip-dot" />IoT</div>
-            <div className="floating-chip chip-emerging glass-surface">EMERGING TECHNOLOGY</div>
             <div className="hero-coordinate" aria-hidden="true">S / 01<br />28° 36' 00" N</div>
           </div>
           <div className="hero-bottom-note"><span>01 / 06</span><span>SCROLL TO EXPLORE</span><span className="scroll-line" /></div>
