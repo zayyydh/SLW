@@ -804,3 +804,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .brand-name { font-size: 11px; }
   .brand-tagline { font-size: 6.5px; }
 }
+:root[data-theme-style='hyperrealism'] .hero-copy h1 span { color: #e6bd66; }
+:root[data-theme-style='hyperrealism'] .approach-tab.is-selected { color: #f7f0df; border-color: rgba(230,189,102,.58); background: rgba(230,189,102,.14); box-shadow: 0 13px 34px rgba(230,189,102,.12),inset 0 0 0 1px rgba(230,189,102,.12); }
+:root[data-theme-style='hyperrealism'] .hero-logo-plaque { padding: 10px 12px; border: 1px solid rgba(255,248,232,.9); border-radius: 12px; background: #f5f0e4; box-shadow: 0 8px 24px rgba(0,0,0,.24); }
+:root[data-theme-style='hyperrealism'] .hero-logo.image-skeleton { background: #f5f0e4; }
