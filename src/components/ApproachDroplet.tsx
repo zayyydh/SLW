@@ -5,10 +5,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 type ApproachDropletProps = {
   tint: string;
+  themeStyle: 'liquid-glass' | 'professional-light' | 'midnight-dark' | 'aurora' | 'sunset' | 'neumorphism' | 'brutalism' | 'bento-grid' | 'hyperrealism' | '3d-interface';
   motionEnabled: boolean;
 };
 
-export default function ApproachDroplet({ tint, motionEnabled }: ApproachDropletProps) {
+export default function ApproachDroplet({ tint, themeStyle, motionEnabled }: ApproachDropletProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pointer = useRef(new THREE.Vector2());
   const tapWobble = useRef(0);
@@ -56,7 +57,7 @@ export default function ApproachDroplet({ tint, motionEnabled }: ApproachDroplet
         gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       >
         <RoomReflections />
-        <Backdrop />
+        <Backdrop themeStyle={themeStyle} />
         <SoftShadow />
         <ambientLight intensity={0.24} />
         <directionalLight position={[-2.5, 2.8, 3]} intensity={1.35} color="#ffffff" />
@@ -223,15 +224,29 @@ function WaterDrop({ tint, motionEnabled, pointer, tapWobble }: { tint: string; 
   );
 }
 
-function Backdrop() {
+function Backdrop({ themeStyle }: { themeStyle: ApproachDropletProps['themeStyle'] }) {
+  const palette = useMemo(() => {
+    if (themeStyle === 'professional-light') return { center: new THREE.Color('#e9eaf4'), edge: new THREE.Color('#aeb4df'), opacity: 0.24 };
+    if (themeStyle === 'midnight-dark') return { center: new THREE.Color('#07120d'), edge: new THREE.Color('#12432e'), opacity: 0.58 };
+    if (themeStyle === 'aurora') return { center: new THREE.Color('#0b3037'), edge: new THREE.Color('#17645a'), opacity: 0.48 };
+    if (themeStyle === 'sunset') return { center: new THREE.Color('#672e32'), edge: new THREE.Color('#bd6240'), opacity: 0.44 };
+    if (themeStyle === 'neumorphism') return { center: new THREE.Color('#e5e1dc'), edge: new THREE.Color('#b9aaa0'), opacity: 0.24 };
+    if (themeStyle === 'brutalism') return { center: new THREE.Color('#f1efe9'), edge: new THREE.Color('#9b9992'), opacity: 0.18 };
+    if (themeStyle === 'bento-grid') return { center: new THREE.Color('#f2f4f8'), edge: new THREE.Color('#aab7d4'), opacity: 0.20 };
+    if (themeStyle === 'hyperrealism') return { center: new THREE.Color('#181610'), edge: new THREE.Color('#5a4828'), opacity: 0.58 };
+    if (themeStyle === '3d-interface') return { center: new THREE.Color('#081b27'), edge: new THREE.Color('#14546a'), opacity: 0.50 };
+    return { center: new THREE.Color('#c4bfdc'), edge: new THREE.Color('#8279ad'), opacity: 0.28 };
+  }, [themeStyle]);
+
   return (
     <mesh position={[0, 0, -1.55]}>
       <planeGeometry args={[4.8, 4.8]} />
       <shaderMaterial
         transparent
         depthWrite={false}
+        uniforms={{ uCenter: { value: palette.center }, uEdge: { value: palette.edge }, uOpacity: { value: palette.opacity } }}
         vertexShader="varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }"
-        fragmentShader="varying vec2 vUv; void main(){ vec2 p=(vUv-0.5)*2.0; float r=length(p*vec2(0.92,1.0)); float fade=1.0-smoothstep(0.16,0.83,r); float halo=exp(-dot(p,p)*2.3); vec3 pearl=vec3(0.75,0.72,0.89); vec3 lavender=vec3(0.48,0.43,0.67); vec3 tint=mix(pearl,lavender,smoothstep(0.05,0.88,r)); gl_FragColor=vec4(tint,fade*(0.31+halo*0.14)); }"
+        fragmentShader="uniform vec3 uCenter; uniform vec3 uEdge; uniform float uOpacity; varying vec2 vUv; void main(){ vec2 p=(vUv-0.5)*2.0; float r=length(p*vec2(0.92,1.0)); float fade=1.0-smoothstep(0.16,0.83,r); float halo=exp(-dot(p,p)*2.3); vec3 tint=mix(uCenter,uEdge,smoothstep(0.05,0.88,r)); gl_FragColor=vec4(tint,fade*(uOpacity+halo*0.12)); }"
       />
     </mesh>
   );

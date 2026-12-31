@@ -1,12 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ImageWithSkeleton, SkeletonScreen } from './components/SkeletonScreen';
 import { useScrollMotion } from './useScrollMotion';
 import { LiquidWaterLayer } from './components/LiquidWaterLayer';
 import { Magnetic } from './components/Magnetic';
+import MirrorHall from './MirrorHall';
 import { approach, company, contact, leaders, projects, team, type ProjectItem } from './content/company';
 
 type AccentTheme = 'violet' | 'blue';
+type ThemeStyle = 'liquid-glass' | 'professional-light' | 'midnight-dark' | 'aurora' | 'sunset' | 'neumorphism' | 'brutalism' | 'bento-grid' | 'hyperrealism' | '3d-interface';
 type AppearanceSettings = {
+  themeStyle: ThemeStyle;
   theme: 'light' | 'dark';
   accent: AccentTheme;
   glassBlur: number;
@@ -15,6 +18,7 @@ type AppearanceSettings = {
 };
 
 const DEFAULT_SETTINGS: AppearanceSettings = {
+  themeStyle: 'liquid-glass',
   theme: 'light',
   accent: 'violet',
   glassBlur: 22,
@@ -29,9 +33,60 @@ const NAV_ITEMS = [
   { id: 'people', label: 'People' },
   { id: 'contact', label: 'Contact' },
 ];
+const BENTO_NAV_ITEMS = [
+  { id: 'home', label: 'Company' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'approach', label: 'Approach' },
+  { id: 'people', label: 'People' },
+  { id: 'contact', label: 'Contact' },
+];
+const HYPERREALISM_DOCK_ITEMS = [
+  { id: 'home', label: 'Home', icon: '⌂' },
+  { id: 'projects', label: 'Projects', icon: '▦' },
+  { id: 'approach', label: 'Approach', icon: '◇' },
+  { id: 'people', label: 'People', icon: '◉' },
+  { id: 'contact', label: 'Contact', icon: '↗' },
+];
 
 const ApproachDroplet = lazy(() => import('./components/ApproachDroplet'));
+const HyperrealismLiquidApproach = lazy(() => import('./HyperrealismLiquidApproach'));
+const HeroLiquidMetaballs = lazy(() => import('./components/HeroLiquidMetaballs'));
 const APPROACH_TINTS = ['#648DFF', '#9366EB', '#55B8A5', '#D5A45B'];
+const THEME_STYLES: ThemeStyle[] = ['liquid-glass', 'professional-light', 'midnight-dark', 'aurora', 'sunset', 'neumorphism', 'brutalism', 'bento-grid', 'hyperrealism', '3d-interface'];
+const GLASS_THEME_STYLES: ThemeStyle[] = ['liquid-glass', 'aurora', 'sunset', 'hyperrealism'];
+
+function isThemeStyle(value: unknown): value is ThemeStyle {
+  return THEME_STYLES.includes(value as ThemeStyle);
+}
+
+function themeStyleDescription(style: ThemeStyle) {
+  const descriptions: Record<ThemeStyle, string> = {
+    'liquid-glass': 'Animated gradient with frosted glass surfaces.',
+    'professional-light': 'Warm white surfaces with indigo accents.',
+    'midnight-dark': 'Near black surfaces with emerald accents.',
+    aurora: 'Teal and navy glass with a soft northern glow.',
+    sunset: 'Warm orange and red glass with a slow color drift.',
+    neumorphism: 'Soft clay surfaces with raised and inset shading.',
+    brutalism: 'Hard black borders, a visible grid, and mono type.',
+    'bento-grid': 'Minimal white tiles in a modular project layout.',
+    hyperrealism: 'Dark premium glass with gold light and deep shadows.',
+    '3d-interface': 'Cyan game interface with raised controls.',
+  };
+  return descriptions[style];
+}
+
+function approachTintForTheme(style: ThemeStyle, activeIndex: number) {
+  if (style === 'midnight-dark') return '#50E3A4';
+  if (style === 'professional-light') return '#5965C9';
+  if (style === 'aurora') return '#69E3CC';
+  if (style === 'sunset') return '#FF835D';
+  if (style === 'neumorphism') return '#A87560';
+  if (style === 'brutalism') return '#242424';
+  if (style === 'bento-grid') return '#5570C2';
+  if (style === 'hyperrealism') return '#E6BF73';
+  if (style === '3d-interface') return '#45E8F2';
+  return APPROACH_TINTS[activeIndex];
+}
 
 function readSettings(): AppearanceSettings {
   try {
@@ -40,6 +95,7 @@ function readSettings(): AppearanceSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      themeStyle: isThemeStyle(parsed.themeStyle) ? parsed.themeStyle : 'liquid-glass',
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       accent: parsed.accent === 'blue' ? 'blue' : 'violet',
     };
@@ -56,6 +112,12 @@ function GlassSite() {
   const [activeSection, setActiveSection] = useState('home');
   const [activeApproach, setActiveApproach] = useState(0);
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
+  const [hyperDockVisible, setHyperDockVisible] = useState(true);
+  const [dockReplay, setDockReplay] = useState(0);
+  const [dockAnimation, setDockAnimation] = useState('');
+  const [headerScrolled, setHeaderScrolled] = useState(false);
+  const glassControlsEnabled = GLASS_THEME_STYLES.includes(settings.themeStyle);
+  const headerNavItems = settings.themeStyle === 'bento-grid' ? BENTO_NAV_ITEMS : NAV_ITEMS;
   const settingsButton = useRef<HTMLButtonElement>(null);
   const closeSettingsButton = useRef<HTMLButtonElement>(null);
   const settingsPanelRef = useRef<HTMLElement>(null);
@@ -93,9 +155,23 @@ function GlassSite() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.dataset.themeStyle = settings.themeStyle;
     document.documentElement.dataset.theme = settings.theme;
     document.documentElement.dataset.accent = settings.accent;
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', settings.theme === 'dark' ? '#17122A' : '#EDF0F8');
+    const themeColors: Record<ThemeStyle, string> = {
+      'liquid-glass': settings.theme === 'dark' ? '#17122A' : '#EDF0F8',
+      'professional-light': '#f7f7f4',
+      'midnight-dark': '#030806',
+      aurora: '#071b2c',
+      sunset: '#3b1d27',
+      neumorphism: '#e3e0dc',
+      brutalism: '#f3f1ec',
+      'bento-grid': '#f7f8fa',
+      hyperrealism: '#090a0d',
+      '3d-interface': '#061521',
+    };
+    const themeColor = themeColors[settings.themeStyle];
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', themeColor);
     document.documentElement.style.setProperty('--glass-blur', `${settings.glassBlur}px`);
     document.documentElement.style.setProperty('--glass-alpha', settings.glassOpacity.toString());
     document.documentElement.classList.toggle('motion-disabled', !settings.motion);
@@ -103,7 +179,8 @@ function GlassSite() {
   }, [settings]);
 
   useEffect(() => {
-    const sections = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter((item): item is HTMLElement => Boolean(item));
+    const items = settings.themeStyle === 'bento-grid' ? BENTO_NAV_ITEMS : settings.themeStyle === 'hyperrealism' ? HYPERREALISM_DOCK_ITEMS : NAV_ITEMS;
+    const sections = items.map((item) => document.getElementById(item.id)).filter((item): item is HTMLElement => Boolean(item));
     if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
@@ -111,7 +188,26 @@ function GlassSite() {
     }, { rootMargin: '-18% 0px -58% 0px', threshold: [0, 0.12, 0.3, 0.55] });
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, [ready]);
+  }, [ready, settings.themeStyle]);
+
+  useEffect(() => {
+    let previousY = window.scrollY;
+    const update = () => {
+      const y = window.scrollY;
+      if (y < 80 || y < previousY - 3) setHyperDockVisible(true);
+      else if (y > previousY + 3) setHyperDockVisible(false);
+      previousY = y;
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
+  useEffect(() => {
+    const update = () => setHeaderScrolled(window.scrollY > 12);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -185,7 +281,7 @@ function GlassSite() {
       <div className="ambient ambient-three" aria-hidden="true" />
       <div className="background-grid" aria-hidden="true" />
 
-      <header className="site-header glass-surface" aria-hidden={!ready}>
+      <header className={`site-header glass-surface ${settings.themeStyle === 'hyperrealism' && headerScrolled ? 'is-scrolled' : ''}`} aria-hidden={!ready}>
         <a className="brand-lockup" href="#home" aria-label={`${company.name}, ${company.tagline}`} onClick={closeMobileMenu}>
           <ImageWithSkeleton src={company.logoMark} alt="" className="brand-mark" critical />
           <span className="brand-wordmark">
@@ -194,19 +290,19 @@ function GlassSite() {
           </span>
         </a>
         <nav id="primary-navigation" className={`primary-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => (
+          {headerNavItems.map((item) => (
             <a key={item.id} href={`#${item.id}`} className={activeSection === item.id ? 'is-active' : ''} aria-current={activeSection === item.id ? 'location' : undefined} onClick={closeMobileMenu}>
               {item.label}
             </a>
           ))}
         </nav>
         <div className="header-actions">
-          <Magnetic enabled={settings.motion} strength={6}>
+          <Magnetic enabled={settings.motion && settings.themeStyle !== 'bento-grid'} strength={6}>
             <button className="appearance-trigger" ref={settingsButton} type="button" onClick={openSettings} aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls="appearance-panel" aria-label={`Appearance settings, current theme ${settings.theme === 'light' ? 'light' : 'deep violet dark'}`}>
               <span className="trigger-icon" aria-hidden="true">{settings.theme === 'light' ? '◌' : '◐'}</span><span>Appearance</span>
             </button>
           </Magnetic>
-          <Magnetic enabled={settings.motion} strength={7}>
+          <Magnetic enabled={settings.motion && settings.themeStyle !== 'bento-grid'} strength={7}>
             <a className="header-contact" href="#contact">Get in touch <span aria-hidden="true">↗</span></a>
           </Magnetic>
           <button className="mobile-menu-toggle" ref={mobileMenuButton} type="button" aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation" onClick={() => setMobileMenuOpen((open) => !open)}>
@@ -216,6 +312,26 @@ function GlassSite() {
       </header>
 
       <main id="main-content" aria-hidden={!ready}>
+        {settings.themeStyle === 'bento-grid' ? (
+          <BentoDashboard
+            activeApproach={activeApproach}
+            setActiveApproach={setActiveApproach}
+            handleApproachKeys={handleApproachKeys}
+            copiedValue={copiedValue}
+            onCopy={copyContact}
+          />
+        ) : settings.themeStyle === '3d-interface' ? (
+          <ThreeDInterface
+            activeApproach={activeApproach}
+            setActiveApproach={setActiveApproach}
+            handleApproachKeys={handleApproachKeys}
+            motionEnabled={settings.motion}
+            copiedValue={copiedValue}
+            onCopy={copyContact}
+            onAppearance={openSettings}
+          />
+        ) : (
+          <>
         <section id="home" className="hero-section page-container" aria-labelledby="hero-title" aria-hidden={!ready}>
           <LiquidWaterLayer />
           <div className="hero-copy">
@@ -277,8 +393,9 @@ function GlassSite() {
 
         <section id="approach" className="section approach-section" aria-labelledby="approach-title">
           <div className="page-container">
-            <SectionHeading index="02" eyebrow="HOW WE THINK" title="Our Approach" id="approach-title" description="Explore. Challenge. Build. Impact." />
-            <div className="approach-layout">
+            {settings.themeStyle === 'hyperrealism' ? (
+              <Suspense fallback={<div className="hyper-liquid-fallback">{approach.map((item) => <article key={item.id}><h3>{item.title}</h3><p>{item.description}</p></article>)}</div>}><HyperrealismLiquidApproach motion={settings.motion} /></Suspense>
+            ) : <><SectionHeading index="02" eyebrow="HOW WE THINK" title="Our Approach" id="approach-title" description="Explore. Challenge. Build. Impact." /><div className="approach-layout">
               <div className="approach-tabs" role="tablist" aria-label="Our approach stages" onKeyDown={handleApproachKeys}>
                 {approach.map((item, index) => (
                   <button
@@ -300,20 +417,30 @@ function GlassSite() {
               </div>
               <div id="approach-panel" className="approach-detail glass-surface" role="tabpanel" aria-labelledby={`approach-tab-${activeApproach}`} tabIndex={0}>
                 <span className="detail-index">{approach[activeApproach].number} / 04</span>
-                <LazyApproachDroplet tint={APPROACH_TINTS[activeApproach]} motionEnabled={settings.motion} title={approach[activeApproach].title} />
+                <LazyApproachDroplet
+                  tint={approachTintForTheme(settings.themeStyle, activeApproach)}
+                  themeStyle={settings.themeStyle}
+                  motionEnabled={settings.motion}
+                  title={approach[activeApproach].title}
+                />
                 <p className="mini-label">{`OUR APPROACH / ${approach[activeApproach].number}`}</p>
                 <h3>{approach[activeApproach].title}<span>.</span></h3>
                 <p className="approach-description">{approach[activeApproach].description}</p>
                 <div className="detail-footer"><span>SELECT A STAGE TO EXPLORE</span><span>{String(activeApproach + 1).padStart(2, '0')} — 04</span></div>
               </div>
-            </div>
+            </div></>}
           </div>
         </section>
 
         <ProjectsSection motion={settings.motion} />
 
         <section id="people" className="section people-section" aria-labelledby="people-title">
-          <div className="page-container">
+          {settings.themeStyle === 'hyperrealism' ? (
+            <div className="page-container hyperrealism-mirror-halls">
+              <MirrorHall title="Our Leaders" motion={settings.motion} items={leaders.map((person) => ({ name: person.name, detail: person.role, photo: person.image }))} />
+              <MirrorHall title="Tech Firepower" motion={settings.motion} items={team.map((person) => ({ name: person.name, detail: person.role, photo: person.image }))} />
+            </div>
+          ) : <div className="page-container">
             <SectionHeading index="04" eyebrow="THE PEOPLE" title="Our Leaders" id="people-title" description="Original leadership profiles and credentials." />
             <div className="leaders-grid">
               {leaders.map((person, index) => <PersonCard key={person.id} person={person} index={index} />)}
@@ -328,7 +455,7 @@ function GlassSite() {
             <div className="team-grid">
               {team.map((person, index) => <TeamCard key={person.id} person={person} index={index} />)}
             </div>
-          </div>
+          </div>}
         </section>
 
         <section id="contact" className="section page-container contact-section" aria-labelledby="contact-title">
@@ -349,15 +476,28 @@ function GlassSite() {
             </div>
           </div>
         </section>
+          </>
+        )}
       </main>
 
-      <footer className="site-footer page-container" aria-hidden={!ready}>
+      {settings.themeStyle !== 'bento-grid' && <footer className="site-footer page-container" aria-hidden={!ready}>
         <div className="footer-brand">
           <span className="footer-wordmark">{company.name}</span>
         </div>
         <p>© {new Date().getFullYear()} {company.name}</p>
         <a href="#home">Back to top ↑</a>
-      </footer>
+      </footer>}
+
+      {settings.themeStyle === 'hyperrealism' && <nav className={`hyperrealism-dock ${hyperDockVisible ? 'is-visible' : 'is-hidden'}`} aria-label="Main navigation" onFocus={() => setHyperDockVisible(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHyperDockVisible(false); }}>
+        {HYPERREALISM_DOCK_ITEMS.map((item) => <a key={item.id} href={`#${item.id}`} className={`${activeSection === item.id ? 'is-active' : ''} ${dockAnimation === item.id ? `is-playing play-${item.id}` : ''}`} aria-current={activeSection === item.id ? 'location' : undefined} onClick={() => {
+          if (!settings.motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          setDockAnimation(item.id);
+          setDockReplay((value) => value + 1);
+          window.setTimeout(() => setDockAnimation((current) => current === item.id ? '' : current), 720);
+        }}>
+          <span className="hyper-dock-icon-wrap" key={`${item.id}-${dockReplay}`} aria-hidden="true"><DockIcon name={item.id} /><i className="hyper-dock-ripple" /><i className="hyper-dock-sparks" /></span>{item.label}
+        </a>)}
+      </nav>}
 
       {settingsOpen && (
         <>
@@ -367,32 +507,50 @@ function GlassSite() {
               <div><span className="mini-label">PERSONALISE THE INTERFACE</span><h2 id="appearance-title">Appearance</h2></div>
               <button ref={closeSettingsButton} className="icon-button" type="button" onClick={closeSettings} aria-label="Close appearance controls">×</button>
             </div>
+            <label className="setting-control theme-style-control">
+              <span>Theme style</span>
+              <select value={settings.themeStyle} onChange={(event) => updateSettings({ themeStyle: event.target.value as ThemeStyle })}>
+                <option value="liquid-glass">Liquid glass</option>
+                <option value="professional-light">Professional light</option>
+                <option value="midnight-dark">Midnight dark</option>
+                <option value="aurora">Aurora</option>
+                <option value="sunset">Sunset</option>
+                <option value="neumorphism">Neumorphism</option>
+                <option value="brutalism">Brutalism</option>
+                <option value="bento-grid">Bento grid</option>
+                <option value="hyperrealism">Hyperrealism</option>
+                <option value="3d-interface">3D interface</option>
+              </select>
+            </label>
+            <p className="theme-style-summary">{themeStyleDescription(settings.themeStyle)}</p>
             <div className="theme-mode-section">
               <span className="theme-mode-label">COLOUR MODE</span>
               <div className="theme-mode-options" role="group" aria-label="Choose colour mode">
-                <button className={`theme-mode-option ${settings.theme === 'light' ? 'is-selected' : ''}`} type="button" aria-pressed={settings.theme === 'light'} onClick={() => updateSettings({ theme: 'light' })}>
+                <button className={`theme-mode-option ${settings.theme === 'light' ? 'is-selected' : ''}`} type="button" disabled={settings.themeStyle !== 'liquid-glass'} aria-pressed={settings.theme === 'light'} onClick={() => updateSettings({ theme: 'light' })}>
                   <span aria-hidden="true">☼</span> Light
                 </button>
-                <button className={`theme-mode-option ${settings.theme === 'dark' ? 'is-selected' : ''}`} type="button" aria-pressed={settings.theme === 'dark'} onClick={() => updateSettings({ theme: 'dark' })}>
+                <button className={`theme-mode-option ${settings.theme === 'dark' ? 'is-selected' : ''}`} type="button" disabled={settings.themeStyle !== 'liquid-glass'} aria-pressed={settings.theme === 'dark'} onClick={() => updateSettings({ theme: 'dark' })}>
                   <span aria-hidden="true">◐</span> Deep violet
                 </button>
               </div>
             </div>
             <label className="setting-control">
               <span>Accent palette</span>
-              <select value={settings.accent} onChange={(event) => updateSettings({ accent: event.target.value as AccentTheme })}>
+              <select disabled={settings.themeStyle !== 'liquid-glass'} value={settings.accent} onChange={(event) => updateSettings({ accent: event.target.value as AccentTheme })}>
                 <option value="violet">Lavender violet</option>
                 <option value="blue">Ice blue</option>
               </select>
             </label>
+            {settings.themeStyle !== 'liquid-glass' && <p className="theme-control-note">Colour mode and accent palette apply to Liquid glass only.</p>}
             <label className="setting-control">
               <span><span>Glass blur</span><output>{settings.glassBlur}px</output></span>
-              <input type="range" min="8" max="32" step="1" value={settings.glassBlur} onChange={(event) => updateSettings({ glassBlur: Number(event.target.value) })} />
+              <input type="range" min="8" max="32" step="1" disabled={!glassControlsEnabled} value={settings.glassBlur} onChange={(event) => updateSettings({ glassBlur: Number(event.target.value) })} />
             </label>
             <label className="setting-control">
               <span><span>Surface opacity</span><output>{Math.round(settings.glassOpacity * 100)}%</output></span>
-              <input type="range" min="0.38" max="0.86" step="0.01" value={settings.glassOpacity} onChange={(event) => updateSettings({ glassOpacity: Number(event.target.value) })} />
+              <input type="range" min="0.38" max="0.86" step="0.01" disabled={!glassControlsEnabled} value={settings.glassOpacity} onChange={(event) => updateSettings({ glassOpacity: Number(event.target.value) })} />
             </label>
+            {!glassControlsEnabled && <p className="theme-control-note">Glass blur and surface opacity do not apply to this theme.</p>}
             <div className="setting-switch-row">
               <div><strong>Ambient motion</strong><span>Subtle movement and reveal effects</span></div>
               <button className={`switch ${settings.motion ? 'is-on' : ''}`} type="button" role="switch" aria-checked={settings.motion} onClick={() => updateSettings({ motion: !settings.motion })}><span /></button>
@@ -408,7 +566,7 @@ function GlassSite() {
   );
 }
 
-function LazyApproachDroplet({ tint, motionEnabled, title }: { tint: string; motionEnabled: boolean; title: string }) {
+function LazyApproachDroplet({ tint, themeStyle, motionEnabled, title }: { tint: string; themeStyle: ThemeStyle; motionEnabled: boolean; title: string }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
 
@@ -428,7 +586,250 @@ function LazyApproachDroplet({ tint, motionEnabled, title }: { tint: string; mot
 
   return (
     <div ref={stageRef} className="approach-droplet-stage" role="img" aria-label={`Floating translucent water droplet, ${title} light`}>
-      {shouldLoad ? <Suspense fallback={fallback}><ApproachDroplet tint={tint} motionEnabled={motionEnabled} /></Suspense> : fallback}
+      {shouldLoad ? <Suspense fallback={fallback}><ApproachDroplet tint={tint} themeStyle={themeStyle} motionEnabled={motionEnabled} /></Suspense> : fallback}
+    </div>
+  );
+}
+
+function ThreeDInterface({
+  activeApproach,
+  setActiveApproach,
+  handleApproachKeys,
+  motionEnabled,
+  copiedValue,
+  onCopy,
+  onAppearance,
+}: {
+  activeApproach: number;
+  setActiveApproach: (index: number) => void;
+  handleApproachKeys: (event: KeyboardEvent<HTMLDivElement>) => void;
+  motionEnabled: boolean;
+  copiedValue: string | null;
+  onCopy: (value: string) => void;
+  onAppearance: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const [activeProject, setActiveProject] = useState(0);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [dockVisible, setDockVisible] = useState(true);
+  const platformRef = useRef<HTMLDivElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const currentProject = projects[activeProject];
+  const changeProject = (direction: number) => setActiveProject((index) => (index + direction + projects.length) % projects.length);
+
+  useEffect(() => {
+    let previousY = window.scrollY;
+    const updateDock = () => {
+      const currentY = window.scrollY;
+      if (currentY < 80 || currentY < previousY - 3) setDockVisible(true);
+      else if (currentY > previousY + 3) setDockVisible(false);
+      previousY = currentY;
+    };
+    window.addEventListener('scroll', updateDock, { passive: true });
+    return () => window.removeEventListener('scroll', updateDock);
+  }, []);
+
+  const onPlatformPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!motionEnabled || event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    event.currentTarget.style.setProperty('--platform-rotate-x', `${(-y * 7).toFixed(2)}deg`);
+    event.currentTarget.style.setProperty('--platform-rotate-y', `${(x * 9).toFixed(2)}deg`);
+  };
+  const resetPlatform = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.currentTarget.style.setProperty('--platform-rotate-x', '0deg');
+    event.currentTarget.style.setProperty('--platform-rotate-y', '0deg');
+  };
+  const onCarouselKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') { event.preventDefault(); changeProject(-1); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); changeProject(1); }
+  };
+
+  return (
+    <div className={`three-d-experience ${motionEnabled ? '' : 'three-d-motion-off'}`}>
+      <div className="three-d-topline">
+        <a href="#home" className="three-d-brand" aria-label={`${company.name}, ${company.tagline}`}>
+          <ImageWithSkeleton src={company.logoMark} alt="" className="three-d-brand-mark" />
+          <span>{company.name}<small>{company.tagline}</small></span>
+        </a>
+        <button className="three-d-appearance" type="button" onClick={onAppearance} aria-haspopup="dialog" aria-controls="appearance-panel">Appearance</button>
+      </div>
+
+      <div className="three-d-world">
+        <section id="home" className="three-d-hero" aria-labelledby="three-d-title">
+          <div className="three-d-hero-copy">
+            <p className="three-d-kicker">COMPANY SYSTEM / 01</p>
+            <h1 id="three-d-title">{company.intro}</h1>
+            <p>{company.description}</p>
+            <p className="three-d-founding">{company.founding}</p>
+            <p className="three-d-intersection">{company.intersection}</p>
+          </div>
+          <div className="three-d-platform-wrap" ref={platformRef} onPointerMove={onPlatformPointerMove} onPointerLeave={resetPlatform}>
+            <Suspense fallback={null}><HeroLiquidMetaballs motionEnabled={motionEnabled} /></Suspense>
+            <div className="three-d-platform" aria-label="SynoraAI Labs logo on a layered 3D platform">
+              <div className="three-d-platform-shadow" />
+              <div className="three-d-platform-base" />
+              <div className="three-d-platform-layer" />
+              <div className="three-d-logo-face"><ImageWithSkeleton src={company.logo} alt="Original SynoraAI Labs logo" className="three-d-logo" critical /></div>
+              <span className="three-d-platform-label">{company.tagline}</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="projects" className="three-d-section three-d-projects" aria-labelledby="three-d-projects-title">
+          <div className="three-d-section-heading"><div><p className="three-d-kicker">MISSIONS / 02</p><h2 id="three-d-projects-title">Our Projects</h2></div><p>Four areas from the original company portfolio.</p></div>
+          <div className="three-d-carousel" ref={carouselRef} tabIndex={0} onKeyDown={onCarouselKeyDown} onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { if (touchStart === null) return; const delta = event.changedTouches[0]?.clientX - touchStart; if (Math.abs(delta) > 36) changeProject(delta < 0 ? 1 : -1); setTouchStart(null); }} aria-label="Projects carousel. Use left and right arrow keys to change project.">
+            <button className="three-d-carousel-arrow three-d-carousel-prev" type="button" aria-label="Previous project" onClick={() => changeProject(-1)} aria-controls="three-d-project-detail-title">&#8592;</button>
+            <div className="three-d-carousel-stage">
+              {projects.map((project, index) => {
+                const offset = (index - activeProject + projects.length) % projects.length;
+                const signedOffset = offset > projects.length / 2 ? offset - projects.length : offset;
+                return <button key={project.id} type="button" className={`three-d-project-card ${index === activeProject ? 'is-current' : ''}`} style={{ '--card-x': `${signedOffset * 220}px`, '--card-z': `${index === activeProject ? 90 : -35 - Math.abs(signedOffset) * 70}px`, '--card-rotate': `${signedOffset * -20}deg`, '--card-scale': index === activeProject ? '1' : String(0.88 - Math.abs(signedOffset) * 0.045), '--card-opacity': index === activeProject ? '1' : '0.72', zIndex: 5 - Math.abs(signedOffset) } as CSSProperties} aria-pressed={index === activeProject} onClick={() => setActiveProject(index)}>
+                  <span className="three-d-project-index">{project.number} / 04</span>
+                  <ProjectVisual kind={project.visual} />
+                  <strong>{project.title}</strong>
+                  {index === activeProject && <span className="three-d-project-hint">Select to view mission details</span>}
+                </button>;
+              })}
+            </div>
+            <button className="three-d-carousel-arrow three-d-carousel-next" type="button" aria-label="Next project" onClick={() => changeProject(1)} aria-controls="three-d-project-detail-title">&#8594;</button>
+          </div>
+          <article className="three-d-project-detail" aria-live="polite" aria-labelledby="three-d-project-detail-title">
+            <div><p className="three-d-kicker">MISSION / {currentProject.number}</p><h3 id="three-d-project-detail-title">{currentProject.title}</h3></div>
+            <p>{currentProject.description}</p>
+          </article>
+        </section>
+
+        <section id="approach" className="three-d-section three-d-approach" aria-labelledby="three-d-approach-title">
+          <div className="three-d-section-heading"><div><p className="three-d-kicker">LEVEL TRACK / 03</p><h2 id="three-d-approach-title">Our Approach</h2></div><p>Explore. Challenge. Build. Impact.</p></div>
+          <div className="three-d-level-tabs" style={{ '--stage-progress': String(activeApproach / (approach.length - 1)) } as CSSProperties} role="tablist" aria-label="Approach level track" onKeyDown={handleApproachKeys}>
+            {approach.map((item, index) => <button key={item.id} id={`approach-tab-${index}`} type="button" role="tab" aria-selected={activeApproach === index} aria-controls="three-d-approach-panel" tabIndex={activeApproach === index ? 0 : -1} className={`three-d-level ${activeApproach === index ? 'is-active' : ''}`} onClick={() => setActiveApproach(index)}><span>{item.number}</span><strong>{item.title}</strong></button>)}
+          </div>
+          <div className="three-d-approach-panel" id="three-d-approach-panel" role="tabpanel" aria-labelledby={`approach-tab-${activeApproach}`}>
+            <div><p className="three-d-kicker">STAGE / {approach[activeApproach].number}</p><h3>{approach[activeApproach].title}</h3><p>{approach[activeApproach].description}</p></div>
+            <LazyApproachDroplet tint={APPROACH_TINTS[activeApproach]} themeStyle="3d-interface" motionEnabled={motionEnabled} title={approach[activeApproach].title} />
+          </div>
+        </section>
+
+        <section id="people" className="three-d-section three-d-people" aria-labelledby="three-d-people-title">
+          <div className="three-d-section-heading"><div><p className="three-d-kicker">PLAYERS / 04</p><h2 id="three-d-people-title">Our Leaders &amp; Team</h2></div></div>
+          <div className="three-d-people-grid">{[...leaders, ...team].map((person) => <article className="three-d-person" key={person.id}><ImageWithSkeleton src={person.image} alt={`${person.name} original portrait`} className="three-d-person-image" /><span><strong>{person.name}</strong><small>{person.role}</small></span></article>)}</div>
+        </section>
+
+        <section id="contact" className="three-d-section three-d-contact" aria-labelledby="three-d-contact-title">
+          <div className="three-d-section-heading"><div><p className="three-d-kicker">CONNECT / 05</p><h2 id="three-d-contact-title">Contact Us at..</h2></div></div>
+          <div className="three-d-contact-columns"><div><h3>Email</h3>{contact.emails.map((value) => <ContactRow key={value} value={value} href={`mailto:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div><div><h3>Phone</h3>{contact.phones.map((value) => <ContactRow key={value} value={value} href={`tel:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div></div>
+        </section>
+      </div>
+
+      <nav className={`three-d-dock ${dockVisible ? 'is-visible' : 'is-hidden'}`} aria-label="Main navigation" onFocus={() => setDockVisible(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDockVisible(false); }}>
+        {[{ id: 'home', label: 'Home', icon: '⌂' }, { id: 'projects', label: 'Projects', icon: '▦' }, { id: 'approach', label: 'Approach', icon: '◇' }, { id: 'people', label: 'People', icon: '◉' }, { id: 'contact', label: 'Contact', icon: '↗' }].map((item) => <a key={item.id} href={`#${item.id}`}><span aria-hidden="true">{item.icon}</span>{item.label}</a>)}
+      </nav>
+    </div>
+  );
+}
+
+function BentoDashboard({
+  activeApproach,
+  setActiveApproach,
+  handleApproachKeys,
+  copiedValue,
+  onCopy,
+}: {
+  activeApproach: number;
+  setActiveApproach: (index: number) => void;
+  handleApproachKeys: (event: KeyboardEvent<HTMLDivElement>) => void;
+  copiedValue: string | null;
+  onCopy: (value: string) => void;
+}) {
+  const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (activeProject && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+  }, [activeProject]);
+
+  useEffect(() => {
+    if (!activeProject) return;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => { root.style.overflow = previousOverflow; };
+  }, [activeProject]);
+
+  const closeProject = () => dialogRef.current?.close();
+  const openProject = (project: ProjectItem, event: MouseEvent<HTMLButtonElement>) => {
+    triggerRef.current = event.currentTarget;
+    setActiveProject(project);
+  };
+
+  return (
+    <div className="bento-dashboard">
+      <div className="bento-dashboard-grid">
+        <section id="home" className="bento-tile bento-intro" aria-labelledby="bento-company-title">
+          <div className="bento-intro-copy">
+            <p className="bento-kicker">COMPANY OVERVIEW / 01</p>
+            <h1 id="bento-company-title">{company.intro}</h1>
+            <p className="bento-company-description">{company.description}</p>
+            <p className="bento-company-founding">{company.founding}</p>
+          </div>
+          <ImageWithSkeleton src={company.logo} alt="Original SynoraAI Labs logo" className="bento-company-logo" critical />
+          <p className="bento-company-tagline">{company.tagline}</p>
+          <p className="bento-company-intersection">{company.intersection}</p>
+        </section>
+
+        <section id="approach" className="bento-tile bento-approach" aria-labelledby="bento-approach-title">
+          <div className="bento-tile-heading">
+            <p className="bento-kicker">HOW WE THINK / 02</p>
+            <h2 id="bento-approach-title">Our Approach</h2>
+          </div>
+          <div className="bento-approach-tabs" role="tablist" aria-label="Our approach stages" onKeyDown={handleApproachKeys}>
+            {approach.map((item, index) => (
+              <button key={item.id} id={`approach-tab-${index}`} className={`bento-approach-tab ${activeApproach === index ? 'is-selected' : ''}`} type="button" role="tab" aria-selected={activeApproach === index} aria-controls="bento-approach-panel" tabIndex={activeApproach === index ? 0 : -1} onClick={() => setActiveApproach(index)}>
+                <span>{item.number}</span>{item.title}
+              </button>
+            ))}
+          </div>
+          <div id="bento-approach-panel" className="bento-approach-panel" role="tabpanel" aria-labelledby={`approach-tab-${activeApproach}`} tabIndex={0}>
+            <p className="bento-kicker">STAGE / {approach[activeApproach].number}</p>
+            <h3>{approach[activeApproach].title}</h3>
+            <p>{approach[activeApproach].description}</p>
+          </div>
+        </section>
+
+        {projects.map((project, index) => (
+          <button key={project.id} id={index === 0 ? 'projects' : undefined} ref={(element) => { if (activeProject?.id === project.id && element) triggerRef.current = element; }} type="button" className={`bento-tile bento-project-tile bento-project-${project.visual}`} aria-haspopup="dialog" aria-controls="bento-project-detail-dialog" onClick={(event) => openProject(project, event)}>
+            <span className="bento-project-index">{project.number} / 04</span>
+            <ProjectVisual kind={project.visual} />
+            <span className="bento-project-title">{project.title}</span>
+            <span className="bento-project-description">{project.description}</span>
+            <span className="bento-project-open" aria-hidden="true">?</span>
+          </button>
+        ))}
+
+        <section id="people" className="bento-tile bento-people" aria-labelledby="bento-people-title">
+          <div className="bento-tile-heading"><p className="bento-kicker">THE PEOPLE / 07</p><h2 id="bento-people-title">Our Leaders &amp; Team</h2></div>
+          <div className="bento-people-list">
+            {[...leaders, ...team].map((person) => (
+              <article className="bento-person" key={person.id}>
+                <ImageWithSkeleton src={person.image} alt={`${person.name} original portrait`} className="bento-person-image" />
+                <span><strong>{person.name}</strong><small>{person.role}</small></span>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="contact" className="bento-tile bento-contact" aria-labelledby="bento-contact-title">
+          <div className="bento-tile-heading"><p className="bento-kicker">START A CONVERSATION / 08</p><h2 id="bento-contact-title">Contact Us at..</h2></div>
+          <div className="bento-contact-group"><h3>Email</h3>{contact.emails.map((value) => <ContactRow key={value} value={value} href={`mailto:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div>
+          <div className="bento-contact-group"><h3>Phone</h3>{contact.phones.map((value) => <ContactRow key={value} value={value} href={`tel:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div>
+        </section>
+      </div>
+
+      <dialog ref={dialogRef} id="bento-project-detail-dialog" className="bento-project-dialog" aria-labelledby="bento-project-dialog-title" onClose={() => { setActiveProject(null); window.requestAnimationFrame(() => triggerRef.current?.focus()); }} onClick={(event) => { if (event.target === dialogRef.current) closeProject(); }}>
+        {activeProject && <div className="bento-dialog-content"><p className="bento-kicker">PROJECT / {activeProject.number}</p><h2 id="bento-project-dialog-title">{activeProject.title}</h2><p>{activeProject.description}</p><button className="bento-dialog-close" type="button" onClick={closeProject}>Close</button></div>}
+      </dialog>
     </div>
   );
 }
@@ -491,6 +892,7 @@ function ProjectsSection({ motion }: { motion: boolean }) {
             <span className="project-index">{project.number} / 04</span>
             <ProjectVisual kind={project.visual} />
             <span className="project-title">{project.title}</span>
+            <span className="project-card-description">{project.description}</span>
             <span className="project-open" aria-hidden="true">↗</span>
           </button>
         ))}
@@ -550,6 +952,19 @@ function ProjectVisual({ kind }: { kind: ProjectItem['visual'] }) {
       </g>}
     </svg>
   );
+}
+
+function DockIcon({ name }: { name: string }) {
+  const gradientId = `hyper-gold-${name}`;
+  const common = { fill: `url(#${gradientId})`, stroke: '#fff0bf', strokeWidth: 1.1, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+  return <svg className={`hyper-dock-svg icon-${name}`} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <defs><linearGradient id={gradientId} x1="4" y1="3" x2="27" y2="30" gradientUnits="userSpaceOnUse"><stop stopColor="#fff0bd"/><stop offset=".38" stopColor="#e6bd66"/><stop offset="1" stopColor="#9a671c"/></linearGradient></defs>
+    {name === 'home' && <><path className="dock-drawing" d="M4 14.5 16 5l12 9.5h-3v12h-7v-8h-4v8H7v-12H4Z" {...common}/><path className="dock-door" d="M14 19h4v7h-4z" fill="#fff0bd"/></>}
+    {name === 'projects' && <g className="dock-drawing" {...common}>{[[5,5],[17,5],[5,17],[17,17]].map(([x,y],i)=><rect key={i} className={`dock-tile tile-${i}`} x={x} y={y} width="10" height="10" rx="1.5"/>)}</g>}
+    {name === 'approach' && <g className="dock-needle"><circle cx="16" cy="16" r="11" {...common}/><path d="m18.5 12-1.9 8.5-3.1-3.1-3-2.9L18.5 12Z" fill="#fff0bd" stroke="#8c5b13" strokeWidth=".8"/></g>}
+    {name === 'people' && <g {...common}><circle className="dock-person p-one" cx="16" cy="9" r="3.2"/><circle className="dock-person p-two" cx="7.5" cy="12" r="2.7"/><circle className="dock-person p-three" cx="24.5" cy="12" r="2.7"/><path className="dock-person p-one" d="M9.5 25c.4-5 2.2-8 6.5-8s6.1 3 6.5 8H9.5Z"/><path className="dock-person p-two" d="M2 25c.3-4.2 1.8-6.7 5.4-6.7 1.3 0 2.3.3 3.1.9-.8 1.6-1.2 3.5-1.3 5.8H2Z"/><path className="dock-person p-three" d="M22.8 25c-.1-2.3-.5-4.2-1.3-5.8.8-.6 1.8-.9 3.1-.9 3.6 0 5.1 2.5 5.4 6.7h-7.2Z"/></g>}
+    {name === 'contact' && <path className="dock-plane" d="m3 14 25-9-8.5 23-4.2-9.2L3 14Zm12.3 4.8L28 5" {...common}/>}
+  </svg>;
 }
 
 function SectionHeading({ index, eyebrow, title, id, description }: { index: string; eyebrow: string; title: string; id: string; description?: string }) {
