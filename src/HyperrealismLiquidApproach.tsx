@@ -80,19 +80,6 @@ export default function HyperrealismLiquidApproach({ motion }: { motion: boolean
     return ()=>{cancelAnimationFrame(frame);runRef.current=null;resize.disconnect();observer.disconnect();canvas.removeEventListener('pointermove',onMove);gl.deleteBuffer(buffer);gl.deleteProgram(program);};
   }, []);
   useEffect(() => { const reduced=window.matchMedia('(prefers-reduced-motion: reduce)'); const update=()=>{stillRef.current=!motion||reduced.matches;runRef.current?.();};update();reduced.addEventListener('change',update);return()=>reduced.removeEventListener('change',update); },[motion]);
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view || !('IntersectionObserver' in window)) return;
-    const targets = Array.from(view.querySelectorAll<HTMLElement>('.hyper-liquid-title, .hyper-liquid-stage, .hyper-liquid-description, .hyper-liquid-steps'));
-    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        (entry.target as HTMLElement).dataset.scrollReveal = 'in';
-        observer.unobserve(entry.target);
-      }
-    }), { threshold: 0.15 });
-    targets.forEach((target) => { target.dataset.scrollReveal = 'out'; observer.observe(target); });
-    return () => { observer.disconnect(); targets.forEach((target) => delete target.dataset.scrollReveal); };
-  }, []);
   // Scrolling is the only thing that changes the stage.
   useEffect(() => {
     const onScroll = () => {
@@ -123,11 +110,12 @@ export default function HyperrealismLiquidApproach({ motion }: { motion: boolean
   }, []);
   return <div ref={trackRef} className="hyper-liquid-approach">
     <div ref={viewRef} className="hyper-liquid-view">
-      <h2 className="hyper-liquid-title">Our Approach</h2>
+      <p className="hyper-liquid-eyebrow">02 / HOW WE THINK</p>
+      <h2 id="approach-title" className="hyper-liquid-title">Our Approach</h2>
       {!failed && <canvas ref={canvasRef} role="img" aria-label="Morphing liquid metal object" />}
       <ol className="hyper-liquid-steps" aria-label="Our Approach stages">{approach.map((item, index) => <li key={item.id} aria-current={active === index ? 'step' : undefined}>{item.title}</li>)}</ol>
-      <h3 className="hyper-liquid-stage">{approach[active].title}</h3>
-      <p className="hyper-liquid-description" aria-live="polite">{approach[active].description}</p>
+      <h3 key={`stage-${active}`} className="hyper-liquid-stage" aria-live="polite">{approach[active].title}</h3>
+      <p key={`description-${active}`} className="hyper-liquid-description" aria-live="polite">{approach[active].description}</p>
     </div>
   </div>;
 }

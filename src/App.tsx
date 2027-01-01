@@ -113,6 +113,8 @@ function GlassSite() {
   const [activeApproach, setActiveApproach] = useState(0);
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const [hyperDockVisible, setHyperDockVisible] = useState(true);
+  const hyperDockFocused = useRef(false);
+  const hyperDockScrollingUp = useRef(false);
   const [dockReplay, setDockReplay] = useState(0);
   const [dockAnimation, setDockAnimation] = useState('');
   const [headerScrolled, setHeaderScrolled] = useState(false);
@@ -124,7 +126,7 @@ function GlassSite() {
   const activeSettingsTrigger = useRef<HTMLButtonElement | null>(null);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
 
-  useScrollMotion(ready && settings.motion);
+  useScrollMotion(ready && settings.motion, settings.themeStyle);
 
   const cssVars = useMemo(() => ({
     '--glass-blur': `${settings.glassBlur}px`,
@@ -181,6 +183,27 @@ function GlassSite() {
   useEffect(() => {
     const items = settings.themeStyle === 'bento-grid' ? BENTO_NAV_ITEMS : settings.themeStyle === 'hyperrealism' ? HYPERREALISM_DOCK_ITEMS : NAV_ITEMS;
     const sections = items.map((item) => document.getElementById(item.id)).filter((item): item is HTMLElement => Boolean(item));
+    if (settings.themeStyle === 'hyperrealism') {
+      const updateActiveSection = () => {
+        const marker = window.innerHeight * 0.38;
+        const current = sections.find((section) => {
+          const bounds = section.getBoundingClientRect();
+          return bounds.top <= marker && bounds.bottom > marker;
+        });
+        const nearest = current ?? sections.reduce<HTMLElement | null>((best, section) => {
+          const distance = Math.abs(section.getBoundingClientRect().top - marker);
+          return !best || distance < Math.abs(best.getBoundingClientRect().top - marker) ? section : best;
+        }, null);
+        if (nearest) setActiveSection(nearest.id);
+      };
+      updateActiveSection();
+      window.addEventListener('scroll', updateActiveSection, { passive: true });
+      window.addEventListener('resize', updateActiveSection);
+      return () => {
+        window.removeEventListener('scroll', updateActiveSection);
+        window.removeEventListener('resize', updateActiveSection);
+      };
+    }
     if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
@@ -194,10 +217,12 @@ function GlassSite() {
     let previousY = window.scrollY;
     const update = () => {
       const y = window.scrollY;
-      if (y < 80 || y < previousY - 3) setHyperDockVisible(true);
-      else if (y > previousY + 3) setHyperDockVisible(false);
+      if (y < previousY - 3) hyperDockScrollingUp.current = true;
+      else if (y > previousY + 3) hyperDockScrollingUp.current = false;
+      if (!hyperDockFocused.current) setHyperDockVisible(y >= 80 && hyperDockScrollingUp.current);
       previousY = y;
     };
+    update();
     window.addEventListener('scroll', update, { passive: true });
     return () => window.removeEventListener('scroll', update);
   }, []);
@@ -368,8 +393,14 @@ function GlassSite() {
           <div className="hero-bottom-note"><span>01 / 06</span><span>SCROLL TO EXPLORE</span><span className="scroll-line" /></div>
         </section>
 
+        {settings.themeStyle === 'hyperrealism' && <section id="approach" className="section approach-section" aria-labelledby="approach-title">
+          <div className="page-container">
+            <Suspense fallback={<div className="hyper-liquid-fallback">{approach.map((item) => <article key={item.id}><h3>{item.title}</h3><p>{item.description}</p></article>)}</div>}><HyperrealismLiquidApproach motion={settings.motion} /></Suspense>
+          </div>
+        </section>}
+
         <section id="about" className="section page-container about-section" aria-labelledby="about-title">
-          <SectionHeading index="01" eyebrow="THE COMPANY" title="A meeting point for ideas and application." id="about-title" />
+          <SectionHeading index={settings.themeStyle === 'hyperrealism' ? '03' : '01'} eyebrow="THE COMPANY" title="A meeting point for ideas and application." id="about-title" />
           <div className="about-grid">
             <div className="about-lead glass-surface">
               <span className="large-quote" aria-hidden="true">“</span>
@@ -391,11 +422,9 @@ function GlassSite() {
           </div>
         </section>
 
-        <section id="approach" className="section approach-section" aria-labelledby="approach-title">
+        {settings.themeStyle !== 'hyperrealism' && <section id="approach" className="section approach-section" aria-labelledby="approach-title">
           <div className="page-container">
-            {settings.themeStyle === 'hyperrealism' ? (
-              <Suspense fallback={<div className="hyper-liquid-fallback">{approach.map((item) => <article key={item.id}><h3>{item.title}</h3><p>{item.description}</p></article>)}</div>}><HyperrealismLiquidApproach motion={settings.motion} /></Suspense>
-            ) : <><SectionHeading index="02" eyebrow="HOW WE THINK" title="Our Approach" id="approach-title" description="Explore. Challenge. Build. Impact." /><div className="approach-layout">
+            <><SectionHeading index="02" eyebrow="HOW WE THINK" title="Our Approach" id="approach-title" description="Explore. Challenge. Build. Impact." /><div className="approach-layout">
               <div className="approach-tabs" role="tablist" aria-label="Our approach stages" onKeyDown={handleApproachKeys}>
                 {approach.map((item, index) => (
                   <button
@@ -428,15 +457,16 @@ function GlassSite() {
                 <p className="approach-description">{approach[activeApproach].description}</p>
                 <div className="detail-footer"><span>SELECT A STAGE TO EXPLORE</span><span>{String(activeApproach + 1).padStart(2, '0')} — 04</span></div>
               </div>
-            </div></>}
+            </div></>
           </div>
-        </section>
+        </section>}
 
-        <ProjectsSection motion={settings.motion} />
+        <ProjectsSection motion={settings.motion} sectionIndex={settings.themeStyle === 'hyperrealism' ? '04' : '03'} />
 
         <section id="people" className="section people-section" aria-labelledby="people-title">
           {settings.themeStyle === 'hyperrealism' ? (
             <div className="page-container hyperrealism-mirror-halls">
+              <p className="hyperrealism-section-index"><span>05</span><i aria-hidden="true" />THE PEOPLE</p>
               <MirrorHall title="Our Leaders" motion={settings.motion} items={leaders.map((person) => ({ name: person.name, detail: person.role, photo: person.image }))} />
               <MirrorHall title="Tech Firepower" motion={settings.motion} items={team.map((person) => ({ name: person.name, detail: person.role, photo: person.image }))} />
             </div>
@@ -461,17 +491,17 @@ function GlassSite() {
         <section id="contact" className="section page-container contact-section" aria-labelledby="contact-title">
           <div className="contact-panel glass-surface">
             <div className="contact-copy">
-              <SectionHeading index="05" eyebrow="START A CONVERSATION" title="Contact Us at.." id="contact-title" description="The original contact details supplied by SynoraAI Labs." />
+              <SectionHeading index={settings.themeStyle === 'hyperrealism' ? '06' : '05'} eyebrow="START A CONVERSATION" title="Contact us" id="contact-title" description="Tell us what you're working on." />
               <div className="contact-decoration" aria-hidden="true"><span /><span /><span /></div>
             </div>
             <div className="contact-details">
               <div className="contact-group">
                 <span className="mini-label">EMAIL</span>
-                {contact.emails.map((email) => <ContactRow key={email} value={email} href={`mailto:${email}`} copied={copiedValue === email} onCopy={copyContact} />)}
+                {contact.emails.map((email) => <ContactRow key={email} value={email} href={`mailto:${email}`} copied={copiedValue === email} onCopy={copyContact} hyperrealism={settings.themeStyle === 'hyperrealism'} />)}
               </div>
               <div className="contact-group">
                 <span className="mini-label">PHONE</span>
-                {contact.phones.map((phone) => <ContactRow key={phone} value={phone} href={`tel:${phone}`} copied={copiedValue === phone} onCopy={copyContact} />)}
+                {contact.phones.map((phone) => <ContactRow key={phone} value={phone} href={`tel:${phone}`} copied={copiedValue === phone} onCopy={copyContact} hyperrealism={settings.themeStyle === 'hyperrealism'} />)}
               </div>
             </div>
           </div>
@@ -488,7 +518,7 @@ function GlassSite() {
         <a href="#home">Back to top ↑</a>
       </footer>}
 
-      {settings.themeStyle === 'hyperrealism' && <nav className={`hyperrealism-dock ${hyperDockVisible ? 'is-visible' : 'is-hidden'}`} aria-label="Main navigation" onFocus={() => setHyperDockVisible(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHyperDockVisible(false); }}>
+      {settings.themeStyle === 'hyperrealism' && <nav className={`hyperrealism-dock ${hyperDockVisible ? 'is-visible' : 'is-hidden'}`} aria-label="Main navigation" onFocus={() => { hyperDockFocused.current = true; setHyperDockVisible(true); }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { hyperDockFocused.current = false; setHyperDockVisible(window.scrollY >= 80 && hyperDockScrollingUp.current); } }}>
         {HYPERREALISM_DOCK_ITEMS.map((item) => <a key={item.id} href={`#${item.id}`} className={`${activeSection === item.id ? 'is-active' : ''} ${dockAnimation === item.id ? `is-playing play-${item.id}` : ''}`} aria-current={activeSection === item.id ? 'location' : undefined} onClick={() => {
           if (!settings.motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
           setDockAnimation(item.id);
@@ -677,7 +707,7 @@ function ThreeDInterface({
         </section>
 
         <section id="projects" className="three-d-section three-d-projects" aria-labelledby="three-d-projects-title">
-          <div className="three-d-section-heading"><div><p className="three-d-kicker">MISSIONS / 02</p><h2 id="three-d-projects-title">Our Projects</h2></div><p>Four areas from the original company portfolio.</p></div>
+          <div className="three-d-section-heading"><div><p className="three-d-kicker">MISSIONS / 02</p><h2 id="three-d-projects-title">Our Projects</h2></div><p>Four areas where we build.</p></div>
           <div className="three-d-carousel" ref={carouselRef} tabIndex={0} onKeyDown={onCarouselKeyDown} onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { if (touchStart === null) return; const delta = event.changedTouches[0]?.clientX - touchStart; if (Math.abs(delta) > 36) changeProject(delta < 0 ? 1 : -1); setTouchStart(null); }} aria-label="Projects carousel. Use left and right arrow keys to change project.">
             <button className="three-d-carousel-arrow three-d-carousel-prev" type="button" aria-label="Previous project" onClick={() => changeProject(-1)} aria-controls="three-d-project-detail-title">&#8592;</button>
             <div className="three-d-carousel-stage">
@@ -717,7 +747,7 @@ function ThreeDInterface({
         </section>
 
         <section id="contact" className="three-d-section three-d-contact" aria-labelledby="three-d-contact-title">
-          <div className="three-d-section-heading"><div><p className="three-d-kicker">CONNECT / 05</p><h2 id="three-d-contact-title">Contact Us at..</h2></div></div>
+          <div className="three-d-section-heading"><div><p className="three-d-kicker">CONNECT / 05</p><h2 id="three-d-contact-title">Contact us</h2></div></div>
           <div className="three-d-contact-columns"><div><h3>Email</h3>{contact.emails.map((value) => <ContactRow key={value} value={value} href={`mailto:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div><div><h3>Phone</h3>{contact.phones.map((value) => <ContactRow key={value} value={value} href={`tel:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div></div>
         </section>
       </div>
@@ -821,7 +851,7 @@ function BentoDashboard({
         </section>
 
         <section id="contact" className="bento-tile bento-contact" aria-labelledby="bento-contact-title">
-          <div className="bento-tile-heading"><p className="bento-kicker">START A CONVERSATION / 08</p><h2 id="bento-contact-title">Contact Us at..</h2></div>
+          <div className="bento-tile-heading"><p className="bento-kicker">START A CONVERSATION / 08</p><h2 id="bento-contact-title">Contact us</h2></div>
           <div className="bento-contact-group"><h3>Email</h3>{contact.emails.map((value) => <ContactRow key={value} value={value} href={`mailto:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div>
           <div className="bento-contact-group"><h3>Phone</h3>{contact.phones.map((value) => <ContactRow key={value} value={value} href={`tel:${value}`} copied={copiedValue === value} onCopy={onCopy} />)}</div>
         </section>
@@ -834,7 +864,7 @@ function BentoDashboard({
   );
 }
 
-function ProjectsSection({ motion }: { motion: boolean }) {
+function ProjectsSection({ motion, sectionIndex }: { motion: boolean; sectionIndex: string }) {
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -865,7 +895,7 @@ function ProjectsSection({ motion }: { motion: boolean }) {
 
   return (
     <section id="projects" className="section page-container projects-section" aria-labelledby="projects-title">
-      <SectionHeading index="03" eyebrow="WHERE WE WORK" title="Our Projects" id="projects-title" description="Four areas from the original company portfolio." />
+      <SectionHeading index={sectionIndex} eyebrow="WHERE WE WORK" title="Our Projects" id="projects-title" description="Four areas where we build." />
       <div className="projects-grid">
         {projects.map((project) => (
           <button
@@ -997,11 +1027,11 @@ function TeamCard({ person, index }: { person: (typeof team)[number]; index: num
   );
 }
 
-function ContactRow({ value, href, copied, onCopy }: { value: string; href: string; copied: boolean; onCopy: (value: string) => void }) {
+function ContactRow({ value, href, copied, onCopy, hyperrealism = false }: { value: string; href: string; copied: boolean; onCopy: (value: string) => void; hyperrealism?: boolean }) {
   return (
     <div className="contact-row">
       <a href={href}>{value}</a>
-      <button type="button" onClick={() => onCopy(value)} aria-label={`Copy ${value} to clipboard`} title="Copy to clipboard">{copied ? 'COPIED' : 'COPY'}</button>
+      <button type="button" onClick={() => onCopy(value)} aria-label={`Copy ${value} to clipboard`} title="Copy to clipboard">{copied ? (hyperrealism ? 'Copied' : 'COPIED') : (hyperrealism ? 'Copy' : 'COPY')}</button>
     </div>
   );
 }

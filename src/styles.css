@@ -1765,3 +1765,186 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   :root[data-theme-style='hyperrealism'] .hyper-liquid-description,
   :root[data-theme-style='hyperrealism'] .hyper-liquid-steps { opacity: 1; translate: none; transition: none; }
 }
+
+/* Hyperrealism hero-to-Approach transition. The existing hero scroll
+   variables keep this tied directly to native scrolling in both directions. */
+:root[data-theme-style='hyperrealism'] .approach-section {
+  position: relative;
+  overflow: clip;
+  border-color: #1B1711;
+  background: linear-gradient(180deg, #0A0A0C 0%, #0A0A0C 36%, #0B1530 100%);
+}
+:root[data-theme-style='hyperrealism'] .approach-section::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, rgba(11,21,48,.94), rgba(11,21,48,0) 72%);
+  opacity: calc(1 - var(--hero-copy-opacity, 1));
+}
+:root[data-theme-style='hyperrealism'] .approach-section > .page-container { position: relative; z-index: 1; }
+:root[data-theme-style='hyperrealism'] .hero-copy > .eyebrow,
+:root[data-theme-style='hyperrealism'] .hero-copy > h1,
+:root[data-theme-style='hyperrealism'] .hero-copy > .hero-description,
+:root[data-theme-style='hyperrealism'] .hero-copy > .hero-actions,
+:root[data-theme-style='hyperrealism'] .hero-copy > .hero-footnote {
+  transform: translate3d(var(--hero-copy-y, 0px), 0, 0);
+}
+:root[data-theme-style='hyperrealism'] .hero-copy > .eyebrow { opacity: var(--hero-copy-opacity, 1); }
+:root[data-theme-style='hyperrealism'] .hero-copy > h1 { opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .08), 1); }
+:root[data-theme-style='hyperrealism'] .hero-copy > .hero-description { opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .16), 1); }
+:root[data-theme-style='hyperrealism'] .hero-copy > .hero-actions { opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .24), 1); }
+:root[data-theme-style='hyperrealism'] .hero-copy > .hero-footnote { opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .32), 1); }
+:root[data-theme-style='hyperrealism'] .hero-glass-card {
+  transform: translate3d(var(--hero-visual-y, 0px), 0, 0) rotate(2.5deg);
+  scale: clamp(.94, var(--hero-copy-opacity, 1), 1);
+}
+:root[data-theme-style='hyperrealism'] .floating-chip { translate: var(--hero-visual-y, 0px) 0; }
+:root[data-theme-style='hyperrealism'] .chip-iot { translate: calc(0px - var(--hero-visual-y, 0px)) 0; }
+:root[data-theme-style='hyperrealism'] .hero-orbit { translate: var(--hero-visual-y, 0px) 0; opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .12), 1); }
+:root[data-theme-style='hyperrealism'] .hero-coordinate { translate: var(--hero-visual-y, 0px) 0; opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .12), 1); }
+:root[data-theme-style='hyperrealism'] .liquid-water-layer { opacity: clamp(0, calc(var(--hero-copy-opacity, 1) + .18), 1); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-eyebrow,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-title,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-approach canvas,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-steps,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-stage,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-description {
+  translate: 0 clamp(0px, calc(24px - var(--hero-water-y, 0px)), 24px);
+}
+:root[data-theme-style='hyperrealism'] .hyper-liquid-eyebrow { opacity: clamp(0, calc(1 - var(--hero-copy-opacity, 1)), 1); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-title { opacity: clamp(0, calc(1 - var(--hero-copy-opacity, 1) - .08), 1); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-approach canvas { opacity: clamp(0, calc(1 - var(--hero-copy-opacity, 1) - .16), 1); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-steps { opacity: clamp(0, calc(1 - var(--hero-copy-opacity, 1) - .24), 1); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-stage,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-description { opacity: clamp(0, calc(1 - var(--hero-copy-opacity, 1) - .32), 1); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-eyebrow { margin: 0; color: #E7BF74; font-size: 12px; font-weight: 600; letter-spacing: .2em; line-height: 1.4; text-transform: uppercase; }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-title { color: #F4F1E7; font-size: clamp(40px, 6vw, 72px); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-stage { color: #F4F1E7; font-size: clamp(24px, 3vw, 36px); }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-description { max-width: 56ch; color: #A1A19F; font-size: clamp(16px, 1.4vw, 18px); line-height: 1.65; }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-steps { order: 0; }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-steps li { color: #A1A19F; }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-steps li[aria-current='step'] { color: #E7BF74; border-bottom-color: #E7BF74; }
+:root[data-theme-style='hyperrealism'] .hyper-liquid-stage,
+:root[data-theme-style='hyperrealism'] .hyper-liquid-description { animation: hyper-stage-crossfade .3s cubic-bezier(.22,1,.36,1) both; }
+@keyframes hyper-stage-crossfade { from { opacity: 0; } to { opacity: 1; } }
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-copy > .eyebrow,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-copy > h1,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-copy > .hero-description,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-copy > .hero-actions,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-copy > .hero-footnote,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-glass-card,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .floating-chip,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-orbit,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hero-coordinate,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .liquid-water-layer,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-eyebrow,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-title,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-approach canvas,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-steps,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-stage,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-description,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .approach-section::before { transition: transform .12s cubic-bezier(.22,1,.36,1), translate .12s cubic-bezier(.22,1,.36,1), scale .12s cubic-bezier(.22,1,.36,1), opacity .12s cubic-bezier(.22,1,.36,1); }
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-stage,
+:root[data-theme-style='hyperrealism'] .site-shell:not(.motion-off) .hyper-liquid-description { transition: opacity .3s cubic-bezier(.22,1,.36,1), translate .12s cubic-bezier(.22,1,.36,1); }
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hero-copy > *,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hero-copy,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hero-visual,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hero-glass-card,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .floating-chip,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hero-orbit,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hero-coordinate,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .liquid-water-layer,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hyper-liquid-eyebrow,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hyper-liquid-title,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hyper-liquid-approach canvas,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hyper-liquid-steps,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hyper-liquid-stage,
+:root[data-theme-style='hyperrealism'] .site-shell.motion-off .hyper-liquid-description { transform: none; translate: none; scale: 1; opacity: 1; transition: none; animation: none; }
+@media (max-width: 640px) {
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-eyebrow,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-title,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-approach canvas,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-steps,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-stage,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-description { translate: 0 clamp(0px, calc(12px - var(--hero-water-y, 0px)), 12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme-style='hyperrealism'] .hero-copy > *,
+  :root[data-theme-style='hyperrealism'] .hero-copy,
+  :root[data-theme-style='hyperrealism'] .hero-visual,
+  :root[data-theme-style='hyperrealism'] .hero-glass-card,
+  :root[data-theme-style='hyperrealism'] .floating-chip,
+  :root[data-theme-style='hyperrealism'] .hero-orbit,
+  :root[data-theme-style='hyperrealism'] .hero-coordinate,
+  :root[data-theme-style='hyperrealism'] .liquid-water-layer,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-eyebrow,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-title,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-approach canvas,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-steps,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-stage,
+  :root[data-theme-style='hyperrealism'] .hyper-liquid-description { transform: none; translate: none; scale: 1; opacity: 1; transition: none; animation: none; }
+  :root[data-theme-style='hyperrealism'] .approach-section::before { opacity: 0; }
+}
+
+/* Hyperrealism header, contact controls and dock refinements. */
+:root[data-theme-style='hyperrealism'] .site-header.is-scrolled { isolation: isolate; }
+:root[data-theme-style='hyperrealism'] .site-header.is-scrolled::before {
+  position: absolute;
+  z-index: -1;
+  top: -14px;
+  left: 50%;
+  width: 100vw;
+  height: 148px;
+  content: '';
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(10,10,12,.94) 0%, rgba(10,10,12,.72) 45%, rgba(10,10,12,0) 100%);
+}
+:root[data-theme-style='hyperrealism'] .site-header .appearance-trigger {
+  position: relative;
+  z-index: 1;
+  opacity: 1 !important;
+  pointer-events: auto;
+  color: #F4F1E7;
+  border-color: rgba(231,191,116,.56);
+  background: rgba(10,10,12,.78);
+  box-shadow: 0 5px 18px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.08);
+}
+:root[data-theme-style='hyperrealism'] .site-header .appearance-trigger:hover,
+:root[data-theme-style='hyperrealism'] .site-header .appearance-trigger:focus-visible {
+  color: #1B1711;
+  background: #E7BF74;
+  border-color: #E7BF74;
+}
+:root[data-theme-style='hyperrealism'] .contact-row a { color: #F4F1E7; }
+:root[data-theme-style='hyperrealism'] .contact-row button {
+  color: #1B1711;
+  background: #E7BF74;
+  border-color: #E7BF74;
+  font-weight: 800;
+}
+:root[data-theme-style='hyperrealism'] .contact-row button:hover,
+:root[data-theme-style='hyperrealism'] .contact-row button:focus-visible { color: #1B1711; background: #F2D493; }
+:root[data-theme-style='hyperrealism'] .hyperrealism-dock { padding: 8px 7px 7px; }
+@media (max-width: 480px) {
+  :root[data-theme-style='hyperrealism'] .hyperrealism-dock { padding: 8px 3px 5px; }
+}
+:root[data-theme-style='hyperrealism'] .approach-section,
+:root[data-theme-style='hyperrealism'] .about-section,
+:root[data-theme-style='hyperrealism'] .projects-section,
+:root[data-theme-style='hyperrealism'] .people-section,
+:root[data-theme-style='hyperrealism'] .contact-section { padding-block: clamp(64px, 10vh, 112px); }
+:root[data-theme-style='hyperrealism'] .hyperrealism-section-index {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto 18px;
+  width: min(100%, 1280px);
+  color: #E7BF74;
+  font: 600 12px/1.4 ui-monospace, monospace;
+  letter-spacing: .18em;
+}
+:root[data-theme-style='hyperrealism'] .hyperrealism-section-index span { color: #A1A19F; letter-spacing: .08em; }
+:root[data-theme-style='hyperrealism'] .hyperrealism-section-index i { width: 28px; height: 1px; background: #E7BF74; }
